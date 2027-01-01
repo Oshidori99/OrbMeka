@@ -513,7 +513,8 @@ def vrais_bureaux(version, boite):
         for tour in (1, 2):
             tous.choisir(f"tour {tour}")
             ouvre(place, ancien, f"tour {tour} : une partie finie, avec une question, le {ancien} revient", "--retour")
-            ouvre(tous.de(ancien), ancien, f"tour {tour} : une partie finie, le {ancien} revient")
+            # À partir du 0.3, un départ sans rien dire ouvre le plus récent (#496) : une partie finie le dit donc (desk_guard.gd).
+            ouvre(tous.de(ancien), ancien, f"tour {tour} : une partie finie, le {ancien} revient", *([] if ancien in ("0.1", "0.2") else ["--apres-partie"]))
             boite.verifie(note("choix.json") == ancien, f"tour {tour} : il est encore choisi")
             # Au deuxième tour, par le raccourci « Réparer OrbMeka ».
             ouvre(place, ICI, f"tour {tour} : un départ normal, la plus récente", *(["--reparer"] if tour == 2 else []))
