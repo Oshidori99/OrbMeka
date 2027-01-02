@@ -61,9 +61,9 @@ Le jeu complet est sur **Windows**. Dans un navigateur, on peut jouer, mais :
 
 ## Suite prévue
 - **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et réglages**,
-  **0.1.3 — Launcher et PC**, **0.1.4 — Sauvegarde et chargement**), puis **0.1.5 — Nekoshi, faim et gestes**, **0.1.6 — Outils et construire**,
-  **0.1.7 — Manger, boire et la nuit** ; ensuite le monde : **0.1.8 — Terrain, grottes et forêts**, **0.1.9 — Eau**,
-  **0.1.10 — Ciel et climat**.
+  **0.1.3 — Launcher et PC**, **0.1.4 — Sauvegarde et chargement**), puis **0.1.5 — Animaux, gestes et réglages**, **0.1.6 — Métaux, outils et construire**,
+  **0.1.7 — Nourriture**, **0.1.8 — Nuit, ruines et exploration** ; ensuite le monde : **0.1.9 — Terrain, grottes et forêts**, **0.1.10 — Eau**,
+  **0.1.11 — Ciel et climat**.
 - Plus tard : métaux, cultures.
 
 Détails et suivi : [GitHub Project](https://github.com/users/Oshidori99/projects/10).

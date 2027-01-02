@@ -122,8 +122,8 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
   chaîne ; sable à 34° au plus, jamais en plafond ; terre en pente raide, petit plafond de 1 m ; la pierre ne tombe pas. Plus tard : poutres pour soutenir la terre.
 
 ## Séries
-- Finie : 0.1.3 — Paramètres 5 : Launcher et PC (30.12.2026). En cours : 0.1.4 — Paramètres 6 : Sauvegarde et chargement (0.1.4 sortie le 30.12.2026, 0.1.4.1 le 02.01.2027). À venir : 0.1.5 — Gameplay 3 : Nekoshi, faim et gestes ; 0.1.6 — Gameplay 4 : Outils et construire ; 0.1.7 — Gameplay 5 : Manger, boire et la nuit ;
-  0.1.8 — Monde 3 : Terrain, grottes et forêts ; 0.1.9 — Monde 4 : Eau ; 0.1.10 — Monde 5 : Ciel et climat ; puis « 0.2… », à trier avec lui. Le contenu de chacune est dans sa milestone. La 0.1 est un repère, pas une série.
+- Finie : 0.1.3 — Paramètres 5 : Launcher et PC (30.12.2026). En cours : 0.1.4 — Paramètres 6 : Sauvegarde et chargement (0.1.4 sortie le 30.12.2026, 0.1.4.1 le 02.01.2027). À venir : 0.1.5 — Gameplay 3 : Animaux, gestes et réglages ; 0.1.6 — Gameplay 4 : Métaux, outils et construire ; 0.1.7 — Gameplay 5 : Nourriture ;
+  0.1.8 — Gameplay 6 : Nuit, ruines et exploration ; 0.1.9 — Monde 3 : Terrain, grottes et forêts ; 0.1.10 — Monde 4 : Eau ; 0.1.11 — Monde 5 : Ciel et climat ; puis « 0.2… », à trier avec lui. Le contenu de chacune est dans sa milestone. La 0.1 est un repère, pas une série.
 - **Milestones avec deux chiffres** (0.1.04, 0.1.10) : GitHub trie comme du texte. Les versions du jeu gardent leur numéro normal.
 - **20 issues au plus par série** : au-delà, la couper. Un thème par série, plusieurs séries si besoin, avec des noms clairs (Gameplay 3, Gameplay 4).
 - **0.1.3** : plan et choix dans docs/ORGANISATION-0.1.3.md (à lire avant de toucher au launcher ou aux instances).

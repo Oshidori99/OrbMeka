@@ -336,7 +336,7 @@ Difficulté : simple = une valeur lue à un seul endroit ; moyen = plusieurs end
 | Tous les dégâts reçus | Un facteur sur tout ce qui fait mal | × 0 à × 5 | world_animals.gd:110-114 (scaled_damage) | simple | se multiplie avec la difficulté du monde ; aujourd'hui 1 point au moins ; la noisette avec sa coque (world_survival.gd:947) n'y passe pas |
 | Point de retour | « Revenir ici » : l'endroit où l'on revient après la mort et avec l'orbe | un endroit | world.gd:742 (_go_to_start) et joueur.json | moyen | l'endroit a pu être creusé ou inondé ; le code prévoit déjà un lit plus tard |
 | Souffle sous l'eau | Temps avant de se noyer | 5 à 300 s, ou jamais | rien n'existe : ni souffle ni noyade | difficile | un vrai morceau de jeu (barre, son, dégâts) : pas en 0.1.2.4 |
-| Faim | Vitesse de la faim | — | rien n'existe : #240 (faim), série 0.1.5 | difficile | à brancher quand la faim existera |
+| Faim | Vitesse de la faim | — | rien n'existe : #240 (faim), série 0.1.7 | difficile | à brancher quand la faim existera |
 
 ### Creuser et poser
 
@@ -736,7 +736,7 @@ A à F en même temps, un agent chacun. Trois réglages touchent le fichier d'un
 2. **Un monde Créatif réglé puis passé en Survie : on garde les réglages ?** *Conseil : ils s'endorment (valeurs d'origine en Survie par défaut) et reviennent en Créatif ou en développeur.*
 3. **Par monde, ou les mêmes partout ?** *Conseil : par monde, comme Attributs, avec le bouton « Copier vers un autre monde ».*
 4. **Le dossier « Pouvoirs »** (invincible, voler en Survie, rien ne s'use…) : d'accord pour l'ajouter, alors que la Survie interdit le vol exprès depuis la 0.0.7.9 ? *Conseil : oui, en Survie seulement avec le mode développeur, qui laisse déjà sa mention dans le monde.*
-5. **Se noyer** n'existe pas du tout aujourd'hui (faim, soif et fatigue non plus). Une issue pour le souffle ? *Conseil : oui, dans la série de l'eau (0.1.9) ; ici, seulement le réglage quand il existera.*
+5. **Se noyer** n'existe pas du tout aujourd'hui (faim, soif et fatigue non plus). Une issue pour le souffle ? *Conseil : oui, dans la série de l'eau (0.1.10) ; ici, seulement le réglage quand il existera.*
 
 ## 7. Mieux dans un autre premier dossier
 
