@@ -297,7 +297,7 @@ Que des ajouts : l'organisation des instances reste au numéro 1.
 - parametres/personnes/ (#460, people.gd) : personnes.json (qui il y a, qui joue) et un dossier par personne, au nom de 8 lettres au hasard (jamais son vrai nom) : personne.json, puis les mêmes dossiers de réglages que parametres/. La
   première personne n'y est pas : ses fichiers restent à leur place, et les versions d'avant ne lisent qu'eux. sauvegardes/avant-mes-reglages/ : la copie des réglages, faite avant la première personne ajoutée. Une personne supprimée : dans la
   Poubelle, contenu-du-jeu/. Tests : mes_reglages_test.gd, mes_reglages_page_test.gd, mes_reglages_jeu_test.gd ; vraies versions : essais.py --partie 13 (mes_reglages_0141.py) ; images : tools/capture_mes_reglages.gd.
-- parametres/menus/tri-des-mondes.json (#529) : « tri » (les niveaux), « filtre » et « partout ». Règles sans écran : scripts/menus/world_sort.gd ; les boutons et la liste : world_sort_bar.gd
+- parametres/menus/tri-des-mondes.json (#529) : « tri » (les niveaux). Le filtre et « Tous les dossiers » ne sont pas gardés : au lancement, aucun monde n'est caché. Règles sans écran : scripts/menus/world_sort.gd ; les boutons et la liste : world_sort_bar.gd
   (app_folders.gd : sorter). Seulement l'affichage : rien n'est écrit chez un monde, et le disque n'est lu qu'une fois par liste.
 - attributs.json (#528) : break_reach_survival et place_reach_survival (Survie), animal_touch, animal_come et animal_attack (« Entités »), portees_choisies (5 m vraiment choisis en Créatif, où le départ
   est maintenant 20 m). break_reach et place_reach restent celles du Créatif. Une version d'avant qui enregistre ce monde oublie ces clés : elles reviennent au départ.

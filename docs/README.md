@@ -6,7 +6,7 @@ D'abord la série en cours, version par version ; puis le guide (« Lancer et ch
 
 ## 0.1.4.1 — Entrer plus vite, trier tes mondes, et des réglages pour chacun
 Demandes de l'utilisateur (#373, #408, #460, #527, #528, #529, #530, #531, #532). La génération du terrain ne change pas. Aucun fichier du joueur ne change de place : pas de panneau d'attention, et les numéros d'organisation
-restent les mêmes. OrbMeka Bureau reste en 0.3 ; ce qui est prêt pour le prochain est noté dans #526. Ranger dans un dossier les mondes trouvés : version suivante (#533). Point par point : HISTORIQUE.txt ; fichiers ajoutés : ORGANISATION.txt, partie 0.1.4.1.
+restent les mêmes. Publiée le 02.01.2027 avec OrbMeka Bureau 0.4, sorti seul le 01.01.2027. Ranger dans un dossier les mondes trouvés : version suivante (#533). Point par point : HISTORIQUE.txt ; fichiers ajoutés : ORGANISATION.txt, partie 0.1.4.1.
 - **Chargement** (world/arrival.gd, world/world.gd `step_opening`, menus/loading_progress.gd ; #373, #408) : l'arbre est en pause pendant la barre ; `NEAR_REVEAL_ZONES` passe de 4 à 2. Mesuré au calme, avant et après : RTX 4070, monde neuf 3,60 → 2,83 s,
   rouvert 1,77 → 0,71 s ; Radeon 610M 3,84 → 2,80 s et 1,88 → 0,82 s. Toute la vue est là 0,1 à 0,3 s plus tard qu'avant, comptée depuis le clic. Plus grand saut de la barre : 28 → 4,4 points (neuf), 70 → 9,8 (rouvert). Web : la barre attend
   toujours toute la vue ; la copie des sauvegardes n'y commence qu'après la graine, et la barre avance aussi pendant ce temps.
@@ -19,13 +19,14 @@ restent les mêmes. OrbMeka Bureau reste en 0.3 ; ce qui est prêt pour le proch
 - **Orbes et cadeau d'un monde mis à jour** (world/world_update.gd ; #530), **« Ouvrir le dossier »** (launcher/safe_files.gd ; #531).
 - **F5 dans Godot** (menus/first_window.gd ; #532) : la protection contre l'arrêt brutal au premier lancement (0.1.3) ne servait qu'au jeu exporté. Entrer dans un monde, effets pas encore prêts : 6 arrêts sur 19 sans, 0 sur 18 avec.
 
-Limites connues : OrbMeka Bureau 0.3 garde les réglages d'une personne supprimée sans les montrer, « Réparer » et le rapport de plantage n'y connaissent que la première personne, et une nouvelle instance ne reprend que ses réglages à elle ; une personne ne se crée pas
+Limites connues : seulement avec OrbMeka Bureau 0.3 (corrigé dans la 0.4), les réglages d'une personne supprimée sont gardés sans être montrés, « Réparer » et le rapport de plantage ne connaissent que la première personne, et une nouvelle instance ne reprend que ses réglages à elle ; une personne ne se crée pas
 dans une instance rangée trop profond pour Windows ; dans un monde très creusé (essai extrême, 200 zones creusées autour du départ), on entre 1,5 s plus tôt, mais la brume reste environ 14 s : tout est là 15 s après le clic, contre 11 avant ; un monde enregistré ensuite avec une version d'avant oublie ses distances de Survie et d'« Entités » (elles reviennent au départ), et 5 m choisis en Créatif y redeviennent 20 m ; un monde en mode développeur en Survie repart
 à 5 m ; la matière reposée derrière soi compte dans la limite du terrain sculpté (40 000 points par monde), et le charbon reposé redevient du sol ordinaire dans une version d'avant ; F5 : le tout premier instant du lancement n'est pas protégé (aucun monde n'est ouvert).
 
-Tests : sur le PC, ceux de ce qui a changé (terrain et animaux, avec le code final : sur GitHub), et le banc avec le vrai OrbMeka Bureau 0.3, la vraie 0.1.3.11, et la 0.1.4 et la 0.1.3.10 refaites depuis leurs tags (partie 13 : 111 vérifications, aucun réglage ni monde perdu, même en tuant le programme pendant un changement).
-- **Pas vérifié** : en jouant vraiment ; un vrai navigateur ; un vrai PC bon marché ; un vrai F5 depuis l'éditeur ouvert.
-- **À tester manuellement** : F5 puis entrer dans un monde très construit (la brume reste-t-elle trop longtemps ?) ; en Survie, poches pleines, creuser un passage étroit et se retourner ; à l'accueil, « Qui joue ? », ajouter quelqu'un, puis revenir.
+Tests réussis : tous ceux de GitHub ; sur le PC, ceux de ce qui a changé ; et le banc avec le vrai OrbMeka Bureau 0.3, la vraie 0.1.3.11, et la 0.1.4 et la 0.1.3.10 refaites depuis leurs tags (partie 13 : 111 vérifications, aucun réglage ni monde perdu, même en tuant le programme pendant un changement).
+- **Essayé par l'utilisateur** (F5, 31.12 et 01.01) : chargement, qualités vidéo, « Qui joue ? », « Entités » et distances, poches pleines (terre et pierre), cadeaux de Nekoshi. Ses retours : #535 à #538, dans la 0.1.5.
+- **Pas vérifié** : un vrai navigateur ; un vrai PC bon marché ; les orbes de retour d'un monde mis à jour, en jouant ; le jeu 0.1.4.1 ouvert par le vrai OrbMeka Bureau 0.4 (essayé avec la 0.3).
+- **À tester manuellement** : trier et filtrer les mondes (#529) ; mettre à jour un ancien monde de Survie et compter les orbes de retour (#530).
 
 ## 0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde
 Demandes de l'utilisateur (#196, #197, #260, #488, #129, #156, #515, #516, #507, #521, #456). Première version de la série 0.1.4. La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place :
